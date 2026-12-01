@@ -101,17 +101,20 @@ export async function handleBlossom(request, { bucket, allowed, hosts = {}, now 
   }
   const hash = m[1];
   if (method === 'GET' || method === 'HEAD') {
-    const obj = method === 'GET' ? await bucket.get(hash, { range: request.headers }) : await bucket.head(hash);
+    // Only ask the bucket for a range when the client sent one: R2 reports `range` for the whole object otherwise.
+    const ranged = method === 'GET' && request.headers.has('range');
+    // HEAD also uses get(): a Response with a null body loses its content-length at the edge, while a body on a HEAD request is discarded by the runtime and the headers survive.
+    const obj = await bucket.get(hash, ranged ? { range: request.headers } : undefined);
     if (!obj) return reply(404, 'blob not found');
     const headers = blobHeaders(obj);
-    if (obj.range) {
+    if (ranged && obj.range) {
       const end = obj.range.offset + obj.range.length - 1;
       headers['content-range'] = `bytes ${obj.range.offset}-${end}/${obj.size}`;
       headers['content-length'] = String(obj.range.length);
       return new Response(obj.body, { status: 206, headers });
     }
     headers['content-length'] = String(obj.size);
-    return new Response(method === 'GET' ? obj.body : null, { status: 200, headers });
+    return new Response(obj.body, { status: 200, headers });
   }
   if (method === 'PUT') {
     if (url.searchParams.has('url')) return reply(400, 'remote sources are not accepted on PUT');

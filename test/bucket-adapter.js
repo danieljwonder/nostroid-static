@@ -9,6 +9,8 @@ export function memoryBucket() {
       let body = v.body, range;
       const r = opts.range instanceof Headers ? opts.range.get('range') : null;
       const mm = r && r.match(/^bytes=(\d+)-(\d*)$/);
+      // Like R2: when a Headers object is passed without a Range header, `range` still describes the whole object.
+      if (opts.range instanceof Headers && !mm) range = { offset: 0, length: body.byteLength };
       if (mm) {
         const s = Number(mm[1]); const e = mm[2] === '' ? body.byteLength - 1 : Math.min(Number(mm[2]), body.byteLength - 1);
         body = body.slice(s, e + 1); range = { offset: s, length: e - s + 1 };

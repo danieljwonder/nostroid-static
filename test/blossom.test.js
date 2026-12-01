@@ -53,6 +53,7 @@ test('GET/HEAD/OPTIONS on /<sha256>; non-blossom paths return null', async () =>
   assert.equal(head.headers.get('content-length'), '13');
   assert.equal(head.headers.get('accept-ranges'), 'bytes');
   assert.equal((await handleBlossom(req('GET', '/' + '0'.repeat(64)), o)).status, 404);
+  assert.equal(get.headers.get('content-range'), null, 'no content-range on a full GET');
   const part = await handleBlossom(req('GET', `/${hash}`, { headers: { range: 'bytes=0-4' } }), o);
   assert.equal(part.status, 206);
   assert.equal(part.headers.get('content-range'), 'bytes 0-4/13');
