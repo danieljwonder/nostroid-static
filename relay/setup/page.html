@@ -29,6 +29,9 @@ ul.list { list-style: none; padding: 0; margin: .25rem 0 .75rem; font: .9rem ui-
 ul.list li.mine { color: var(--fg); font-weight: 600; }
 .ok { color: var(--ok); } .err { color: var(--err); }
 [hidden] { display: none !important; }
+.bunker { margin-top: .75rem; } .bunker input { flex: 1 1 16rem; min-width: 0; font: inherit; padding: .45rem .6rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.small { font-size: .85rem; }
+button, .bunker input { min-height: 44px; box-sizing: border-box; }
 footer { margin-top: 3rem; font-size: .85rem; }
 a { color: var(--accent); }
 </style>
@@ -41,13 +44,15 @@ a { color: var(--accent); }
 
   <section id="setup">
     <h2>Finish setup</h2>
-    <p class="muted">Tell your Nostr apps to use this relay and media server. Nothing here holds your key; your signer extension signs two small events and this page sends them to your relays.</p>
+    <p class="muted">Tell your Nostr apps to use this relay and media server. Nothing here holds your key; your signer (extension or bunker) signs two small events and this page sends them to your relays.</p>
     <div class="card" id="connect-card">
       <div class="row">
         <button id="connect">Connect signer</button>
-        <span id="status" class="muted">Needs a Nostr browser extension (NIP-07), for example Alby or nos2x.</span>
+        <span id="status" class="muted">Use a browser extension (NIP-07) or connect your bunker (NIP-46).</span>
       </div>
-      <p id="no-signer" class="muted" hidden>No signer found. Install <a href="https://getalby.com" rel="noopener">Alby</a> or <a href="https://github.com/fiatjaf/nos2x" rel="noopener">nos2x</a>, then reload. On a phone, use any app that edits relay lists, or <code>nak</code>:<br><code id="nak"></code></p>
+      <p id="no-signer" class="muted" hidden>No extension found. Install <a href="https://getalby.com" rel="noopener">Alby</a> or <a href="https://github.com/fiatjaf/nos2x" rel="noopener">nos2x</a> and reload, or use a bunker below.</p>
+      <div class="row bunker"><span class="muted">or</span><input id="bunker-uri" type="text" aria-label="Bunker connection URI" placeholder="bunker://…" autocomplete="off" spellcheck="false"><button id="bunker-connect" class="secondary">Connect bunker</button></div>
+      <p class="muted small">A bunker (NIP-46) keeps your key on another device and signs on request. This page will only ask it to sign your relay list and media server list. The browser client key is kept in session storage. Closing the tab normally clears it, but browser session restore may retain it. Your bunker may grant broader permissions; revoke this client there when finished.</p>
     </div>
 
     <div id="owner" hidden>

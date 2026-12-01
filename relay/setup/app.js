@@ -1,13 +1,14 @@
-// Relay setup page: NIP-07 only. Reads the visitor's 10002 / 10063, merges, signs in the extension, publishes.
+// Relay setup page: NIP-07 or NIP-46. Reads lists, merges, asks the signer, publishes.
 import { SimplePool } from 'nostr-tools/pool';
 import { npubEncode } from 'nostr-tools/nip19';
+import { nip07Signer, nip46Signer, looksLikeBunker, approvalUrl } from './signer.js';
 import { mergeRelayList, mergeServerList, writeRelays, uniqueUrls, listRows, importSources, kindSummary, oldest, IMPORT_KINDS, RELAY_LIST_KIND, SERVER_LIST_KIND } from './merge.js';
 
 const $ = id => document.getElementById(id);
 const INDEX_RELAYS = ['wss://purplepag.es', 'wss://nos.lol', 'wss://relay.damus.io', 'wss://relay.primal.net'];
 const FALLBACK_PUBLISH = ['wss://nos.lol', 'wss://relay.damus.io', 'wss://relay.primal.net'];
 const pool = new SimplePool();
-const state = { info: null, pk: null, relayList: null, serverList: null };
+const state = { info: null, pk: null, signer: null, relayList: null, serverList: null };
 
 const withTimeout = (p, ms, label) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${label}: timed out`)), ms))]);
 const short = u => u.replace(/^wss?:\/\//, '').replace(/\/$/, '');
@@ -15,7 +16,6 @@ const newest = evs => evs.reduce((a, b) => (!a || b.created_at > a.created_at ||
 
 async function loadInfo() {
   state.info = await (await fetch('/.well-known/nostroid.json')).json();
-  $('nak').textContent = `nak event -k 10002 -t r=${state.info.relay} --connect <bunker://…> ${state.info.relay}`;
 }
 
 async function fetchLists() {
@@ -66,7 +66,7 @@ async function signAndPublish(kind, tags, previewEl, resultsEl, btn) {
   previewEl.hidden = false; previewEl.open = true; previewEl.querySelector('pre').textContent = JSON.stringify(unsigned, null, 2);
   resultsEl.innerHTML = '';
   let signed;
-  try { signed = await window.nostr.signEvent(unsigned); } catch (e) { resultsEl.innerHTML = `<li class="err">Signing cancelled: ${e.message || e}</li>`; btn.disabled = false; return; }
+  try { signed = await state.signer.sign(unsigned); } catch (e) { const li = document.createElement('li'); li.className = 'err'; li.textContent = `Signing cancelled: ${e.message || e}`; resultsEl.appendChild(li); btn.disabled = false; return; }
   const targets = publishTargets();
   for (const url of targets) { const li = document.createElement('li'); li.dataset.url = url; li.textContent = `${short(url)}: sending…`; resultsEl.appendChild(li); }
   const pubs = pool.publish(targets, signed);
@@ -118,18 +118,46 @@ async function importHistory() {
   btn.disabled = false;
 }
 
-async function connect() {
-  if (!window.nostr) { $('no-signer').hidden = false; $('status').textContent = ''; return; }
-  $('connect').disabled = true; $('status').textContent = 'Waiting for your extension…';
-  try { state.pk = await withTimeout(window.nostr.getPublicKey(), 60000, 'extension'); } catch (e) { $('status').textContent = `Could not connect: ${e.message || e}`; $('connect').disabled = false; return; }
-  $('status').innerHTML = `Signed in as <code>${npubEncode(state.pk).slice(0, 16)}…</code>`;
+async function finishConnect(signer) {
+  state.signer = signer;
+  try { state.pk = await withTimeout(signer.pubkey(), 300000, 'signer'); } catch (e) { await signer.close(); state.signer = null; $('status').textContent = `Could not connect: ${e.message || e}`; enableConnect(); return; }
+  $('status').innerHTML = `Signed in as <code>${npubEncode(state.pk).slice(0, 16)}…</code> <span class="muted">(${signer.kind})</span>`;
   if (!state.info.allowed.includes(state.pk)) { $('not-owner').hidden = false; return; }
   $('owner').hidden = false;
   await fetchLists(); renderCurrent();
   $('import').disabled = false;
 }
 
+function enableConnect() { $('connect').disabled = false; $('bunker-connect').disabled = false; }
+
+async function connect() {
+  const s = nip07Signer();
+  if (!s) { $('no-signer').hidden = false; $('status').textContent = ''; return; }
+  $('connect').disabled = true; $('bunker-connect').disabled = true; $('status').textContent = 'Waiting for your extension…';
+  await finishConnect(s);
+}
+
+async function connectBunker() {
+  if ($('bunker-connect').disabled) return;
+  const input = $('bunker-uri').value.trim();
+  if (!looksLikeBunker(input)) { $('status').textContent = 'Paste a bunker:// URI with its relay address.'; return; }
+  $('connect').disabled = true; $('bunker-connect').disabled = true; $('status').textContent = 'Connecting to your bunker… approve this page there if it asks.';
+  try {
+    let storage;
+    try { storage = window.sessionStorage; } catch {}
+    const s = await nip46Signer(input, { storage, pool, onauth: value => {
+      const status = $('status'), url = approvalUrl(value);
+      status.textContent = url ? 'Your bunker wants confirmation: ' : 'Your bunker returned an unsafe approval URL. Check it on your signer.';
+      if (url) { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Open approval page'; status.appendChild(a); }
+    } });
+    $('bunker-uri').value = '';
+    await finishConnect(s);
+  } catch (e) { $('status').textContent = `Bunker connection failed: ${e.message || e}`; enableConnect(); }
+}
+
 $('connect').addEventListener('click', connect);
+$('bunker-connect').addEventListener('click', connectBunker);
+$('bunker-uri').addEventListener('keydown', e => { if (e.key === 'Enter') connectBunker(); });
 $('import').addEventListener('click', importHistory);
 $('add-relay').addEventListener('click', () => signAndPublish(RELAY_LIST_KIND, mergeRelayList(state.relayList, state.info.relay), $('relay-preview'), $('relay-results'), $('add-relay')));
 $('set-media').addEventListener('click', () => signAndPublish(SERVER_LIST_KIND, mergeServerList(state.serverList, state.info.media[0]), $('media-preview'), $('media-results'), $('set-media')));
