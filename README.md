@@ -72,7 +72,7 @@ Bind an R2 bucket as `BLOBS` and the same Worker is also a [Blossom](https://git
 
 ### Finish setup from the relay's homepage
 
-Open your relay's address in a browser with a Nostr signer extension (Alby, nos2x). The page reads your current relay list (kind 10002) and media server list (kind 10063), shows the merged events, lets the extension sign them, and publishes to your write relays with a per-relay result. Keys never reach the Worker. Only pubkeys in `ALLOWED_PUBKEYS` get the buttons; everyone else sees the relay info. The same page serves NIP-11 (`Accept: application/nostr+json`), plain text for `curl`, and `/.well-known/nostroid.json` (relay URL, media hostnames, owner pubkeys). `GET /list` and mirroring (`POST /<sha256>`, `PUT /mirror`) are not implemented.
+Open your relay's address in a browser with a Nostr signer extension (Alby, nos2x). The page reads your current relay list (kind 10002) and media server list (kind 10063), shows the merged events, lets the extension sign them, and publishes to your write relays with a per-relay result. It can also **import your history**: every event signed by your key on the relays in your list is copied to this relay, nothing re-signed, safe to repeat. A fresh owner relay is empty until you do this, and your site renders from it. Keys never reach the Worker. Only pubkeys in `ALLOWED_PUBKEYS` get the buttons; everyone else sees the relay info. The same page serves NIP-11 (`Accept: application/nostr+json`), plain text for `curl`, and `/.well-known/nostroid.json` (relay URL, media hostnames, owner pubkeys). `GET /list` and mirroring (`POST /<sha256>`, `PUT /mirror`) are not implemented.
 
 ## Configuration
 

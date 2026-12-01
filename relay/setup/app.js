@@ -1,7 +1,7 @@
 // Relay setup page: NIP-07 only. Reads the visitor's 10002 / 10063, merges, signs in the extension, publishes.
 import { SimplePool } from 'nostr-tools/pool';
 import { npubEncode } from 'nostr-tools/nip19';
-import { mergeRelayList, mergeServerList, writeRelays, uniqueUrls, listRows, RELAY_LIST_KIND, SERVER_LIST_KIND } from './merge.js';
+import { mergeRelayList, mergeServerList, writeRelays, uniqueUrls, listRows, importSources, kindSummary, oldest, IMPORT_KINDS, RELAY_LIST_KIND, SERVER_LIST_KIND } from './merge.js';
 
 const $ = id => document.getElementById(id);
 const INDEX_RELAYS = ['wss://purplepag.es', 'wss://nos.lol', 'wss://relay.damus.io', 'wss://relay.primal.net'];
@@ -76,6 +76,48 @@ async function signAndPublish(kind, tags, previewEl, resultsEl, btn) {
   await fetchLists(); renderCurrent();
 }
 
+// Pull every event by this key from one relay, newest first, paging with `until` until a page adds nothing.
+async function pullAll(url, seen) {
+  let until = Math.floor(Date.now() / 1000) + 60, got = 0;
+  for (let i = 0; i < 80; i++) {
+    const page = await withTimeout(pool.querySync([url], { authors: [state.pk], kinds: IMPORT_KINDS, until, limit: 500 }, { maxWait: 8000 }), 12000, short(url)).catch(() => null);
+    if (page === null) return { got, error: 'no answer' };
+    let fresh = 0;
+    for (const e of page) if (!seen.has(e.id)) { seen.set(e.id, e); fresh++; }
+    got += page.length;
+    if (!fresh) break;
+    until = oldest(page);
+  }
+  return { got };
+}
+
+async function importHistory() {
+  const btn = $('import'), status = $('import-status'), out = $('import-results');
+  btn.disabled = true; out.innerHTML = '';
+  const sources = importSources(state.relayList, state.info.relay, INDEX_RELAYS);
+  const seen = new Map();
+  for (const url of sources) {
+    status.textContent = `Reading ${short(url)}…`;
+    const r = await pullAll(url, seen);
+    const li = document.createElement('li'); li.className = r.error ? 'err' : 'ok';
+    li.textContent = `${short(url)}: ${r.error || `${r.got} events`} (${seen.size} unique so far)`; out.appendChild(li);
+  }
+  const events = [...seen.values()].sort((a, b) => a.created_at - b.created_at);
+  if (!events.length) { status.textContent = 'Nothing found for your key on those relays.'; btn.disabled = false; return; }
+  const tally = { stored: 0, had: 0, older: 0, deleted: 0, failed: 0 };
+  for (let i = 0; i < events.length; i++) {
+    status.textContent = `Storing ${i + 1} of ${events.length}…`;
+    try {
+      const msg = await withTimeout(pool.publish([state.info.relay], events[i])[0], 8000, 'store');
+      if (/duplicate/.test(msg || '')) tally.had++; else tally.stored++;
+    } catch (e) { const m = String(e); if (/newer version/.test(m)) tally.older++; else if (/deleted/.test(m)) tally.deleted++; else tally.failed++; }
+  }
+  const kinds = kindSummary(events);
+  status.textContent = `Done: ${tally.stored} stored, ${tally.had} already here, ${tally.older} superseded, ${tally.deleted} deleted by you, ${tally.failed} failed.`;
+  const li = document.createElement('li'); li.textContent = `By kind: ${Object.entries(kinds).map(([k, n]) => `${k}×${n}`).join(', ')}`; out.appendChild(li);
+  btn.disabled = false;
+}
+
 async function connect() {
   if (!window.nostr) { $('no-signer').hidden = false; $('status').textContent = ''; return; }
   $('connect').disabled = true; $('status').textContent = 'Waiting for your extension…';
@@ -84,9 +126,11 @@ async function connect() {
   if (!state.info.allowed.includes(state.pk)) { $('not-owner').hidden = false; return; }
   $('owner').hidden = false;
   await fetchLists(); renderCurrent();
+  $('import').disabled = false;
 }
 
 $('connect').addEventListener('click', connect);
+$('import').addEventListener('click', importHistory);
 $('add-relay').addEventListener('click', () => signAndPublish(RELAY_LIST_KIND, mergeRelayList(state.relayList, state.info.relay), $('relay-preview'), $('relay-results'), $('add-relay')));
 $('set-media').addEventListener('click', () => signAndPublish(SERVER_LIST_KIND, mergeServerList(state.serverList, state.info.media[0]), $('media-preview'), $('media-results'), $('set-media')));
 loadInfo().catch(e => { $('status').textContent = `Could not load relay info: ${e.message}`; });

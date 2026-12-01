@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { mergeRelayList, mergeServerList, writeRelays, setupInfo, renderPage, normUrl, uniqueUrls, listRows } from '../relay/setup/merge.js';
+import { mergeRelayList, mergeServerList, writeRelays, setupInfo, renderPage, normUrl, uniqueUrls, listRows, importSources, kindSummary, oldest, IMPORT_KINDS } from '../relay/setup/merge.js';
 import { parseAllowed, parseHosts } from '../relay/blossom.js';
 
 const ev = tags => ({ tags });
@@ -33,6 +33,16 @@ test('uniqueUrls dedupes trailing-slash and case variants (publish targets never
 test('listRows exposes url + marker for display', () => {
   assert.deepEqual(listRows(ev([['r', 'wss://a'], ['r', 'wss://b', 'read'], ['x', 'no']]), 'r'), [{ url: 'wss://a', marker: '' }, { url: 'wss://b', marker: 'read' }]);
   assert.deepEqual(listRows(null, 'server'), []);
+});
+
+test('import: sources are the user relays plus indexes minus this relay; summary and paging helpers', () => {
+  const list = ev([['r', 'wss://a'], ['r', 'wss://b', 'read'], ['r', 'wss://relay.example/']]);
+  assert.deepEqual(importSources(list, 'wss://relay.example', ['wss://index', 'wss://A/']), ['wss://a', 'wss://b', 'wss://index']);
+  assert.deepEqual(importSources(null, 'wss://relay.example', ['wss://index']), ['wss://index']);
+  assert.deepEqual(kindSummary([{ kind: 1 }, { kind: 7 }, { kind: 1 }]), { 1: 2, 7: 1 });
+  assert.equal(oldest([{ created_at: 5 }, { created_at: 3 }]), 3);
+  assert.equal(oldest([]), null);
+  assert.ok(IMPORT_KINDS.includes(1) && IMPORT_KINDS.includes(7) && IMPORT_KINDS.includes(5) && IMPORT_KINDS.includes(30023), 'notes, reactions, deletions, articles');
 });
 
 test('setupInfo derives public info from env; media only when BLOBS is bound', () => {

@@ -47,6 +47,29 @@ export function listRows(existing, tagName) {
   return (existing?.tags || []).filter(t => t[0] === tagName && t[1]).map(t => ({ url: t[1], marker: t[2] || '' }));
 }
 
+/**
+ * History import. Kinds are listed explicitly because some paid relays (nostr.wine) refuse an open
+ * `authors` query as "auth-required" but answer when kinds are named.
+ */
+export const IMPORT_KINDS = [0, 1, 3, 5, 6, 7, 16, 1063, 1111, 1984, 9735, 10000, 10001, 10002, 10003, 10030, 10063, 30000, 30001, 30008, 30009, 30023, 30078, 30311, 34550];
+
+/** Where to read history from: every relay in the user's 10002 (read and write) plus well-known indexes, minus this relay. */
+export function importSources(relayList, thisRelay, index = []) {
+  const own = (relayList?.tags || []).filter(t => t[0] === 'r' && t[1]).map(t => t[1]);
+  const mine = normUrl(thisRelay);
+  return uniqueUrls([...own, ...index]).filter(u => normUrl(u) !== mine);
+}
+
+/** { kind: count } for a summary line. */
+export function kindSummary(events) {
+  const out = {};
+  for (const e of events) out[e.kind] = (out[e.kind] || 0) + 1;
+  return out;
+}
+
+/** Oldest created_at in a page, for `until` paging; null when the page is empty. */
+export const oldest = page => page.length ? Math.min(...page.map(e => e.created_at)) : null;
+
 /** Public info the setup page needs, derived from the worker env. */
 export function setupInfo(env, host, { parseAllowed, parseHosts }) {
   const hosts = env.BLOBS ? Object.keys(parseHosts(env.BLOSSOM_HOSTS)) : [];

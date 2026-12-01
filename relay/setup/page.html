@@ -59,6 +59,12 @@ a { color: var(--accent); }
         <details id="relay-preview" hidden><summary>Event to sign</summary><pre></pre></details>
         <ul class="results" id="relay-results"></ul>
       </div>
+      <div class="card">
+        <p><strong>Import my history</strong> <span class="muted">(copy your existing events here)</span></p>
+        <p class="muted">Reads everything signed by your key from the relays in your list and stores it on this relay. Nothing is re-signed. Safe to run again.</p>
+        <div class="row"><button id="import" class="secondary" disabled>Import my history</button><span id="import-status" class="muted"></span></div>
+        <ul class="results" id="import-results"></ul>
+      </div>
       <div class="card" id="media-card" hidden>
         <p><strong>Media server</strong> <span class="muted">(kind 10063, Blossom)</span></p>
         <p id="media-current" class="muted">Checking…</p>
