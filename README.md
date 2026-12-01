@@ -66,6 +66,10 @@ npm run build:relay-worker                  # -> dist-worker/relay.mjs
 
 Bindings: Durable Object `RELAY` → class `Relay` (SQLite), `ALLOWED_PUBKEYS` (comma-separated hex), `RELAY_NAME`, `RELAY_DESCRIPTION`, `RELAY_CONTACT_PUBKEY`, and optionally `ON_EVENT_URL` + `ON_EVENT_SECRET` to ping your site. Implements NIP-01, NIP-09, NIP-11; ephemeral events are relayed but never stored. Add the relay to your NIP-65 relay list and your clients will write to it.
 
+### Media (Blossom)
+
+Bind an R2 bucket as `BLOBS` and the same Worker is also a [Blossom](https://github.com/hzrd149/blossom) media server (BUD-01, 02, 06, 11, 12, 13): any Nostr app can upload images, audio and video to it, and the file is served at `https://<your host>/<sha256>.<ext>`. Only `ALLOWED_PUBKEYS` can upload or delete; anyone can read. Optional: `BLOSSOM_MAX_BYTES` (default 25 MB) and `BLOSSOM_HOSTS`, a JSON map `{ "<hostname>": ["<hex pubkey>"] }` so that, with several custom domains on one Worker, each hostname only accepts its own author's uploads. Attach the hostname you want in your posts as a custom domain, then publish a kind 10063 server list (BUD-03) so your apps pick it up. `GET /list` and mirroring (`POST /<sha256>`, `PUT /mirror`) are not implemented.
+
 ## Configuration
 
 See `nostroid.config.example.js`. Required: `pubkey`, `relays`, `site.url`. Optional: `site.title/description/image/lang`, `nav`, `features` (notes, longform, links), `notes.indexMinChars` (shorter notes get `noindex`), `notes.perPage`, `refreshSeconds`, `poweredBy`, `theme.tokens` / `theme.dark` (design tokens), `podcasts` (NIP-F4 shows, below).
