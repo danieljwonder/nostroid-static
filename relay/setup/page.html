@@ -22,7 +22,9 @@ button.secondary { background: transparent; color: var(--fg); border-color: var(
 button:disabled { opacity: .55; cursor: default; }
 .row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
 details { margin-top: .6rem; }
-summary { cursor: pointer; color: var(--muted); }
+summary { cursor: pointer; color: var(--muted); min-height: 44px; padding: .6rem 0; }
+#connected-identity { overflow-wrap: anywhere; }
+#status:empty { display: none; }
 pre { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: .75rem; overflow: auto; font-size: .82rem; }
 ul.results { list-style: none; padding: 0; margin: .5rem 0 0; }
 ul.list { list-style: none; padding: 0; margin: .25rem 0 .75rem; font: .9rem ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
@@ -46,13 +48,21 @@ a { color: var(--accent); }
     <h2>Finish setup</h2>
     <p class="muted">Tell your Nostr apps to use this relay and media server. Nothing here holds your key; your signer (extension or bunker) signs two small events and this page sends them to your relays.</p>
     <div class="card" id="connect-card">
-      <div class="row">
-        <button id="connect">Connect signer</button>
-        <span id="status" class="muted">Use a browser extension (NIP-07) or connect your bunker (NIP-46).</span>
+      <div id="connection-form">
+        <button id="connect" disabled>Connect browser extension</button>
+        <p class="muted small">Alby, nos2x or another Nostr extension.</p>
+        <p id="no-signer" class="muted" hidden>No extension found. Install <a href="https://getalby.com" rel="noopener">Alby</a> or <a href="https://github.com/fiatjaf/nos2x" rel="noopener">nos2x</a> and reload, or use a remote signer below.</p>
+        <details id="remote-signer">
+          <summary>Use a remote signer</summary>
+          <div class="row bunker"><input id="bunker-uri" type="text" aria-label="Bunker connection URI" placeholder="bunker://…" autocomplete="off" spellcheck="false"><button id="bunker-connect" class="secondary" disabled>Connect bunker</button></div>
+          <p class="muted small">Your bunker keeps your identity key on another device. This page only requests relay-list and media-server-list signatures. Its separate browser client key is kept in session storage, which browser session restore may retain. Disconnect clears that client key and closes this page's session, but does not revoke authorisation on the bunker. Revoke the client there when finished.</p>
+        </details>
       </div>
-      <p id="no-signer" class="muted" hidden>No extension found. Install <a href="https://getalby.com" rel="noopener">Alby</a> or <a href="https://github.com/fiatjaf/nos2x" rel="noopener">nos2x</a> and reload, or use a bunker below.</p>
-      <div class="row bunker"><span class="muted">or</span><input id="bunker-uri" type="text" aria-label="Bunker connection URI" placeholder="bunker://…" autocomplete="off" spellcheck="false"><button id="bunker-connect" class="secondary">Connect bunker</button></div>
-      <p class="muted small">A bunker (NIP-46) keeps your key on another device and signs on request. This page will only ask it to sign your relay list and media server list. The browser client key is kept in session storage. Closing the tab normally clears it, but browser session restore may retain it. Your bunker may grant broader permissions; revoke this client there when finished.</p>
+      <div id="connected" class="row" hidden>
+        <span id="connected-identity"></span>
+        <button id="disconnect" class="secondary">Disconnect</button>
+      </div>
+      <p id="status" class="muted small" role="status" aria-live="polite">Loading relay info…</p>
     </div>
 
     <div id="owner" hidden>
@@ -84,6 +94,6 @@ a { color: var(--accent); }
 
   <footer class="muted">Powered by <a href="https://nostroid.com" rel="noopener">Nostroid</a>. Relay info for clients: <code>Accept: application/nostr+json</code>.</footer>
 </main>
-<script src="/_setup.js" defer></script>
+<script src="/_setup.js?v={{APP_VERSION}}" defer></script>
 </body>
 </html>

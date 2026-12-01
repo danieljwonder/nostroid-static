@@ -55,10 +55,10 @@ test('setupInfo derives public info from env; media only when BLOBS is bound', (
 
 test('renderPage escapes every placeholder and fills the template', () => {
   const html = fs.readFileSync(new URL('../relay/setup/page.html', import.meta.url), 'utf8');
-  const out = renderPage(html, { NAME: 'My <relay> & "co"', DESCRIPTION: "it's", WSS: 'wss://r.example/' });
+  const out = renderPage(html, { NAME: 'My <relay> & "co"', DESCRIPTION: "it's", WSS: 'wss://r.example/', APP_VERSION: 'fixture123' });
   assert.ok(out.includes('<title>My &lt;relay&gt; &amp; &quot;co&quot;</title>'));
   assert.ok(out.includes('it&#39;s'));
   assert.ok(out.includes('<code id="wss">wss://r.example/</code>'));
   assert.ok(!/\{\{[A-Z_]+\}\}/.test(out), 'no placeholders left');
-  assert.ok(out.includes('<script src="/_setup.js" defer></script>'));
+  assert.ok(out.includes('<script src="/_setup.js?v=fixture123" defer></script>'));
 });

@@ -2,7 +2,7 @@ import { generateSecretKey, getPublicKey, finalizeEvent, verifyEvent } from 'nos
 import { getConversationKey, encrypt, decrypt } from 'nostr-tools/nip44';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nip07Signer, nip46Signer, looksLikeBunker, sessionClientKey, assertKind, ALLOWED_SIGN_KINDS, approvalUrl } from '../relay/setup/signer.js';
+import { nip07Signer, nip46Signer, looksLikeBunker, sessionClientKey, assertKind, ALLOWED_SIGN_KINDS, approvalUrl, clearClientKey } from '../relay/setup/signer.js';
 
 test('nip07Signer wraps window.nostr and refuses kinds outside the setup scope', async () => {
   assert.equal(nip07Signer({}), null);
@@ -88,6 +88,17 @@ test('failed bunker connection closes subscription; malformed pointers do not co
   await assert.rejects(nip46Signer(f.uri, { pool: f.pool }), /denied/);
   assert.equal(f.closed(), 1);
   await assert.rejects(nip46Signer('bunker://' + 'ab'.repeat(32)), /at least one/);
+});
+
+test('cancelling an encrypted bunker handshake closes its subscription', async () => {
+  const f = bunkerFixture(), controller = new AbortController();
+  // Accept the encrypted request but never answer: mirrors an approval prompt left open.
+  f.pool.publish = () => [Promise.resolve('ok')];
+  const connecting = nip46Signer(f.uri, { pool: f.pool, signal: controller.signal });
+  const rejected = assert.rejects(connecting, /closed|cancelled/);
+  await new Promise(r => setImmediate(r));
+  controller.abort(); await rejected;
+  assert.equal(f.closed(), 1);
 });
 
 test('approval URLs only accept HTTPS, not script/data URLs', () => {

@@ -3,7 +3,7 @@ import { RelayStore, RelayHandler, relayInfo } from '../core.js';
 import { handleBlossom, isBlobPath, parseAllowed, parseHosts } from '../blossom.js';
 import { setupInfo, renderPage } from '../setup/merge.js';
 import PAGE from '../setup/page.html?raw';
-import SETUP_JS from 'nostroid-setup-app';
+import SETUP_JS, { version as APP_VERSION } from 'nostroid-setup-app';
 
 /**
  * Sites to notify when an event is stored. Either the single ON_EVENT_URL / ON_EVENT_SECRET pair,
@@ -50,14 +50,14 @@ export default {
       return new Response(JSON.stringify(setupInfo(env, url.host, { parseAllowed, parseHosts })), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...CORS } });
     }
     if (url.pathname === '/_setup.js') {
-      return new Response(SETUP_JS, { headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+      return new Response(SETUP_JS, { headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' } });
     }
     if (url.pathname === '/') {
       const info = setupInfo(env, url.host, { parseAllowed, parseHosts });
       if (accept.includes('text/html')) {
         // Setup page: NIP-07 signing in the visitor's extension; the worker never sees a key.
         const csp = "default-src 'none'; script-src 'self'; connect-src 'self' wss: https:; style-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'";
-        return new Response(renderPage(PAGE, { NAME: info.name, DESCRIPTION: info.description, WSS: info.relay }), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' } });
+        return new Response(renderPage(PAGE, { NAME: info.name, DESCRIPTION: info.description, WSS: info.relay, APP_VERSION }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' } });
       }
       const media = info.media.length ? `Media (Blossom): ${info.media.join(', ')}\n` : '';
       return new Response(`${info.name}\n\n${info.description}\n\nConnect with a Nostr client: ${info.relay}\n${media}Open this page in a browser with a Nostr extension to finish setup.\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
