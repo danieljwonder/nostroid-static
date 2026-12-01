@@ -1,7 +1,7 @@
 // Relay setup page: NIP-07 only. Reads the visitor's 10002 / 10063, merges, signs in the extension, publishes.
 import { SimplePool } from 'nostr-tools/pool';
 import { npubEncode } from 'nostr-tools/nip19';
-import { mergeRelayList, mergeServerList, writeRelays, RELAY_LIST_KIND, SERVER_LIST_KIND } from './merge.js';
+import { mergeRelayList, mergeServerList, writeRelays, uniqueUrls, listRows, RELAY_LIST_KIND, SERVER_LIST_KIND } from './merge.js';
 
 const $ = id => document.getElementById(id);
 const INDEX_RELAYS = ['wss://purplepag.es', 'wss://nos.lol', 'wss://relay.damus.io', 'wss://relay.primal.net'];
@@ -25,25 +25,39 @@ async function fetchLists() {
   state.serverList = newest(evs.filter(e => e.kind === SERVER_LIST_KIND));
 }
 
+function renderList(el, rows, highlight) {
+  el.innerHTML = '';
+  for (const { url, marker } of rows) {
+    const li = document.createElement('li');
+    li.textContent = `${short(url)}${marker ? ` (${marker})` : ''}`;
+    if (highlight(url)) li.className = 'mine';
+    el.appendChild(li);
+  }
+}
+
 function renderCurrent() {
-  const r = state.relayList;
-  const has = r && mergeRelayList(r, state.info.relay).length === r.tags.filter(t => t[0] === 'r').length;
-  $('relay-current').textContent = r ? `Current list: ${r.tags.filter(t => t[0] === 'r').length} relays, this one ${has ? 'included' : 'missing'}.` : 'No relay list found for your key yet.';
+  const r = state.relayList, rows = listRows(r, 'r');
+  const has = r && mergeRelayList(r, state.info.relay).length === rows.length;
+  $('relay-current').textContent = r ? `Current list: ${rows.length} relays, this one ${has ? 'included' : 'missing'}.` : 'No relay list found for your key yet.';
+  renderList($('relay-list'), rows, u => normUrlSame(u, state.info.relay));
   $('add-relay').disabled = false;
   $('add-relay').textContent = has ? 'Re-publish my relay list' : 'Add this relay to my relay list';
   if (state.info.media.length) {
     $('media-card').hidden = false;
-    const s = state.serverList, servers = s ? s.tags.filter(t => t[0] === 'server').map(t => t[1]) : [];
-    const first = servers[0] && mergeServerList(s, state.info.media[0])[0][1] === servers[0] && servers[0].replace(/\/$/, '') === state.info.media[0];
-    $('media-current').textContent = s ? `Current: ${servers.map(short).join(', ')}${first ? ' (this server is first)' : ''}.` : 'No media server list found for your key yet.';
+    const s = state.serverList, srows = listRows(s, 'server');
+    const first = srows[0] && normUrlSame(srows[0].url, state.info.media[0]);
+    $('media-current').textContent = s ? `Current: ${srows.length} server${srows.length === 1 ? '' : 's'}${first ? ', this one first' : ''}.` : 'No media server list found for your key yet.';
+    renderList($('media-list'), srows, u => normUrlSame(u, state.info.media[0]));
     $('set-media').disabled = false;
     $('set-media').textContent = first ? 'Re-publish my media servers' : `Set ${short(state.info.media[0])} as my media server`;
   }
 }
 
+const normUrlSame = (a, b) => uniqueUrls([a, b]).length === 1;
+
 function publishTargets() {
   const own = writeRelays(state.relayList);
-  return [...new Set([state.info.relay, ...(own.length ? own : FALLBACK_PUBLISH)])];
+  return uniqueUrls([state.info.relay, ...(own.length ? own : FALLBACK_PUBLISH)]);
 }
 
 async function signAndPublish(kind, tags, previewEl, resultsEl, btn) {

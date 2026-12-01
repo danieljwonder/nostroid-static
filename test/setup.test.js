@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { mergeRelayList, mergeServerList, writeRelays, setupInfo, renderPage, normUrl } from '../relay/setup/merge.js';
+import { mergeRelayList, mergeServerList, writeRelays, setupInfo, renderPage, normUrl, uniqueUrls, listRows } from '../relay/setup/merge.js';
 import { parseAllowed, parseHosts } from '../relay/blossom.js';
 
 const ev = tags => ({ tags });
@@ -24,6 +24,15 @@ test('writeRelays: no marker or write; normUrl', () => {
   assert.deepEqual(writeRelays(ev([['r', 'wss://a'], ['r', 'wss://b', 'read'], ['r', 'wss://c', 'write']])), ['wss://a', 'wss://c']);
   assert.deepEqual(writeRelays(null), []);
   assert.equal(normUrl('WSS://Relay.Example/'), 'wss://relay.example');
+});
+
+test('uniqueUrls dedupes trailing-slash and case variants (publish targets never repeat a relay)', () => {
+  assert.deepEqual(uniqueUrls(['wss://relay.example/', 'wss://a', 'wss://relay.example', 'wss://A/']), ['wss://relay.example/', 'wss://a']);
+});
+
+test('listRows exposes url + marker for display', () => {
+  assert.deepEqual(listRows(ev([['r', 'wss://a'], ['r', 'wss://b', 'read'], ['x', 'no']]), 'r'), [{ url: 'wss://a', marker: '' }, { url: 'wss://b', marker: 'read' }]);
+  assert.deepEqual(listRows(null, 'server'), []);
 });
 
 test('setupInfo derives public info from env; media only when BLOBS is bound', () => {

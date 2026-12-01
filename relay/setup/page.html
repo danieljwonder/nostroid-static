@@ -25,6 +25,8 @@ details { margin-top: .6rem; }
 summary { cursor: pointer; color: var(--muted); }
 pre { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: .75rem; overflow: auto; font-size: .82rem; }
 ul.results { list-style: none; padding: 0; margin: .5rem 0 0; }
+ul.list { list-style: none; padding: 0; margin: .25rem 0 .75rem; font: .9rem ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+ul.list li.mine { color: var(--fg); font-weight: 600; }
 .ok { color: var(--ok); } .err { color: var(--err); }
 [hidden] { display: none !important; }
 footer { margin-top: 3rem; font-size: .85rem; }
@@ -52,6 +54,7 @@ a { color: var(--accent); }
       <div class="card">
         <p><strong>Relay list</strong> <span class="muted">(kind 10002)</span></p>
         <p id="relay-current" class="muted">Checking…</p>
+        <ul class="list" id="relay-list"></ul>
         <div class="row"><button id="add-relay" disabled>Add this relay to my relay list</button></div>
         <details id="relay-preview" hidden><summary>Event to sign</summary><pre></pre></details>
         <ul class="results" id="relay-results"></ul>
@@ -59,6 +62,7 @@ a { color: var(--accent); }
       <div class="card" id="media-card" hidden>
         <p><strong>Media server</strong> <span class="muted">(kind 10063, Blossom)</span></p>
         <p id="media-current" class="muted">Checking…</p>
+        <ul class="list" id="media-list"></ul>
         <div class="row"><button id="set-media" disabled>Set as my media server</button></div>
         <details id="media-preview" hidden><summary>Event to sign</summary><pre></pre></details>
         <ul class="results" id="media-results"></ul>

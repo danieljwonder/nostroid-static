@@ -35,6 +35,18 @@ export function writeRelays(existing) {
   return (existing?.tags || []).filter(t => t[0] === 'r' && t[1] && (!t[2] || t[2] === 'write')).map(t => t[1]);
 }
 
+/** Dedupe a list of relay URLs by normalised form, keeping the first spelling. */
+export function uniqueUrls(urls) {
+  const seen = new Set(), out = [];
+  for (const u of urls) { const n = normUrl(u); if (!seen.has(n)) { seen.add(n); out.push(u); } }
+  return out;
+}
+
+/** Rows for display: [{ url, marker }] from a 10002, or [{ url }] from a 10063. */
+export function listRows(existing, tagName) {
+  return (existing?.tags || []).filter(t => t[0] === tagName && t[1]).map(t => ({ url: t[1], marker: t[2] || '' }));
+}
+
 /** Public info the setup page needs, derived from the worker env. */
 export function setupInfo(env, host, { parseAllowed, parseHosts }) {
   const hosts = env.BLOBS ? Object.keys(parseHosts(env.BLOSSOM_HOSTS)) : [];
