@@ -33,7 +33,7 @@ test('keyFromEnv accepts nsec and hex, never anything else', () => {
   const sk = generateSecretKey();
   assert.deepEqual(keyFromEnv({ NSEC: nsecEncode(sk) }), sk);
   assert.deepEqual(keyFromEnv({ NSEC: Buffer.from(sk).toString('hex') }), sk);
-  assert.throws(() => keyFromEnv({ NSEC: 'npub1pe7javs36urdzttcr3krwujn97l4tslzjzvfjp582gn4kmmsh5wsma42nc' }), /nsec/);
+  assert.throws(() => keyFromEnv({ NSEC: 'npub14w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w4scf6zts' }), /nsec/);
   assert.throws(() => keyFromEnv({}), /not set/);
 });
 

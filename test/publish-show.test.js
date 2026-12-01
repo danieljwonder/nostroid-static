@@ -29,9 +29,9 @@ test('claimEvents: both disputed kinds, deduped lowercase p tags', () => {
 
 test('round trip: signed 10154 drives the show page model', () => {
   const me = keypair(), show = keypair();
-  const [meta] = showEvents({ title: 'Buidlberg', description: 'Briefing', hosts: [{ pubkey: me.pk, role: 'host' }] }).map(e => finalizeEvent(e, show.sk));
+  const [meta] = showEvents({ title: 'Example Show', description: 'Briefing', hosts: [{ pubkey: me.pk, role: 'host' }] }).map(e => finalizeEvent(e, show.sk));
   const cfg = config(me.pk, { podcasts: [{ pubkey: show.pk, path: '/b/' }] });
   const m = buildModel(reduceEvents([meta], [me.pk, show.pk]).events, cfg);
-  assert.equal(m.shows[0].title, 'Buidlberg');
+  assert.equal(m.shows[0].title, 'Example Show');
   assert.deepEqual(m.shows[0].hosts, [{ pubkey: me.pk, role: 'host' }]);
 });

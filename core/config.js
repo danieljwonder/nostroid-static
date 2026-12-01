@@ -15,7 +15,7 @@ const DEFAULTS = {
 
 const RESERVED_PATHS = new Set(['blog', 'notes', 'links', 'assets', 'feed.xml', 'sitemap.xml', 'robots.txt', '404.html', 'index.html', '_refresh']);
 
-/** NIP-F4 shows rendered under their own path: [{ pubkey, path: '/buidlberg/', feed?: '/buidlberg/feed.xml' }]. */
+/** NIP-F4 shows rendered under their own path: [{ pubkey, path: '/myshow/', feed?: '/myshow/feed.xml' }]. */
 export function checkPodcasts(list) {
   if (list == null) return [];
   if (!Array.isArray(list)) throw new Error('config.podcasts must be an array');
@@ -23,7 +23,7 @@ export function checkPodcasts(list) {
   return list.map((p, i) => {
     const pubkey = normalizePubkey(p && p.pubkey);
     const slug = String((p && p.path) || '').replace(/^\/+|\/+$/g, '');
-    if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(slug)) throw new Error(`config.podcasts[${i}].path must be a single lowercase segment like "/buidlberg/"`);
+    if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(slug)) throw new Error(`config.podcasts[${i}].path must be a single lowercase segment like "/myshow/"`);
     if (RESERVED_PATHS.has(slug)) throw new Error(`config.podcasts[${i}].path "/${slug}/" is reserved`);
     if (seen.has(slug)) throw new Error(`config.podcasts: duplicate path "/${slug}/"`);
     seen.add(slug);
