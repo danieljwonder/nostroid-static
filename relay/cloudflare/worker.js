@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { RelayStore, RelayHandler, relayInfo } from '../core.js';
+import { handleBlossom, isBlobPath, parseAllowed, parseHosts } from '../blossom.js';
 
 /**
  * Sites to notify when an event is stored. Either the single ON_EVENT_URL / ON_EVENT_SECRET pair,
@@ -20,8 +21,18 @@ export function pingTargets(env) {
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'accept, content-type', 'access-control-allow-methods': 'GET, OPTIONS' };
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    // Blossom media server (optional): active when an R2 bucket is bound as BLOBS.
+    if (env.BLOBS) {
+      const cacheable = request.method === 'GET' && isBlobPath(url.pathname);
+      if (cacheable) { const hit = await caches.default.match(request); if (hit) return hit; }
+      const res = await handleBlossom(request, { bucket: env.BLOBS, allowed: parseAllowed(env.ALLOWED_PUBKEYS), hosts: parseHosts(env.BLOSSOM_HOSTS), maxBytes: Number(env.BLOSSOM_MAX_BYTES) || undefined });
+      if (res) {
+        if (cacheable && res.status === 200) ctx.waitUntil(caches.default.put(request, res.clone()));
+        return res;
+      }
+    }
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (request.headers.get('upgrade')?.toLowerCase() === 'websocket') {
       if (url.pathname !== '/') return new Response('not found', { status: 404 });
@@ -33,7 +44,8 @@ export default {
     }
     if (url.pathname === '/') {
       const info = relayInfo(env);
-      return new Response(`${info.name}\n\n${info.description}\n\nConnect with a Nostr client: wss://${url.host}/\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      const media = env.BLOBS ? `Media (Blossom): https://${url.host}/<sha256>\n` : '';
+      return new Response(`${info.name}\n\n${info.description}\n\nConnect with a Nostr client: wss://${url.host}/\n${media}`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
     }
     if (url.pathname === '/_stats') return env.RELAY.getByName('relay').fetch(request);
     return new Response('not found', { status: 404 });
@@ -45,7 +57,7 @@ export class Relay extends DurableObject {
     super(ctx, env);
     this.store = new RelayStore((sql, ...params) => this.ctx.storage.sql.exec(sql, ...params).toArray());
     this.handler = new RelayHandler(this.store, {
-      allowed: new Set(String(env.ALLOWED_PUBKEYS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean)),
+      allowed: parseAllowed(env.ALLOWED_PUBKEYS),
       onStored: e => { for (const t of pingTargets(env)) if (!t.pubkey || t.pubkey === e.pubkey) this.ctx.waitUntil(this.ping(t, e)); }
     });
     // Rehydrate subscriptions of hibernated connections.
