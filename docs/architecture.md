@@ -30,7 +30,7 @@ Worker in front of one Durable Object per site (`SiteCache`, SQLite). Request �
 
 ## `relay/`
 
-`core.js` is the protocol and storage, tested locally against `node:sqlite`. `cloudflare/worker.js` wraps it in a Durable Object with WebSocket hibernation, so idle connections cost nothing. Writes are allowlisted by pubkey and signature-verified; reads are open. Ephemeral kinds (20000–29999) are broadcast to live subscribers and never stored. `blossom.js` is the optional media server (Blossom BUDs 01/02/06/11/12/13): isomorphic, takes an R2-like bucket and returns a `Response` or `null`, so the worker only routes to it when `BLOBS` is bound. Tested with an in-memory bucket (`test/bucket-adapter.js`); all BUD constants live in that one file.
+`core.js` is the protocol and storage, tested locally against `node:sqlite`. `cloudflare/worker.js` wraps it in a Durable Object with WebSocket hibernation, so idle connections cost nothing. Writes are allowlisted by pubkey and signature-verified; reads are open. Ephemeral kinds (20000–29999) are broadcast to live subscribers and never stored. `blossom.js` is the optional media server (Blossom BUDs 01/02/06/11/12/13): isomorphic, takes an R2-like bucket and returns a `Response` or `null`, so the worker only routes to it when `BLOBS` is bound. Tested with an in-memory bucket (`test/bucket-adapter.js`); all BUD constants live in that one file. `setup/` is the relay homepage: `page.html` + `app.js` (NIP-07 signing in the visitor's extension, bundled into the worker as a string by `build-worker.js`) and `merge.js` (pure merge rules for kind 10002 / 10063, tested). Served with a strict CSP; the JS is its own route (`/_setup.js`) so nothing inline runs next to Blossom.
 
 ## Testing
 

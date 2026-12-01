@@ -1,0 +1,78 @@
+// Relay setup page: NIP-07 only. Reads the visitor's 10002 / 10063, merges, signs in the extension, publishes.
+import { SimplePool } from 'nostr-tools/pool';
+import { npubEncode } from 'nostr-tools/nip19';
+import { mergeRelayList, mergeServerList, writeRelays, RELAY_LIST_KIND, SERVER_LIST_KIND } from './merge.js';
+
+const $ = id => document.getElementById(id);
+const INDEX_RELAYS = ['wss://purplepag.es', 'wss://nos.lol', 'wss://relay.damus.io', 'wss://relay.primal.net'];
+const FALLBACK_PUBLISH = ['wss://nos.lol', 'wss://relay.damus.io', 'wss://relay.primal.net'];
+const pool = new SimplePool();
+const state = { info: null, pk: null, relayList: null, serverList: null };
+
+const withTimeout = (p, ms, label) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${label}: timed out`)), ms))]);
+const short = u => u.replace(/^wss?:\/\//, '').replace(/\/$/, '');
+const newest = evs => evs.reduce((a, b) => (!a || b.created_at > a.created_at || (b.created_at === a.created_at && b.id < a.id)) ? b : a, null);
+
+async function loadInfo() {
+  state.info = await (await fetch('/.well-known/nostroid.json')).json();
+  $('nak').textContent = `nak event -k 10002 -t r=${state.info.relay} --connect <bunker://…> ${state.info.relay}`;
+}
+
+async function fetchLists() {
+  const relays = [...new Set([state.info.relay, ...INDEX_RELAYS])];
+  const evs = await withTimeout(pool.querySync(relays, { kinds: [RELAY_LIST_KIND, SERVER_LIST_KIND], authors: [state.pk] }, { maxWait: 5000 }), 7000, 'relay lookup').catch(() => []);
+  state.relayList = newest(evs.filter(e => e.kind === RELAY_LIST_KIND));
+  state.serverList = newest(evs.filter(e => e.kind === SERVER_LIST_KIND));
+}
+
+function renderCurrent() {
+  const r = state.relayList;
+  const has = r && mergeRelayList(r, state.info.relay).length === r.tags.filter(t => t[0] === 'r').length;
+  $('relay-current').textContent = r ? `Current list: ${r.tags.filter(t => t[0] === 'r').length} relays, this one ${has ? 'included' : 'missing'}.` : 'No relay list found for your key yet.';
+  $('add-relay').disabled = false;
+  $('add-relay').textContent = has ? 'Re-publish my relay list' : 'Add this relay to my relay list';
+  if (state.info.media.length) {
+    $('media-card').hidden = false;
+    const s = state.serverList, servers = s ? s.tags.filter(t => t[0] === 'server').map(t => t[1]) : [];
+    const first = servers[0] && mergeServerList(s, state.info.media[0])[0][1] === servers[0] && servers[0].replace(/\/$/, '') === state.info.media[0];
+    $('media-current').textContent = s ? `Current: ${servers.map(short).join(', ')}${first ? ' (this server is first)' : ''}.` : 'No media server list found for your key yet.';
+    $('set-media').disabled = false;
+    $('set-media').textContent = first ? 'Re-publish my media servers' : `Set ${short(state.info.media[0])} as my media server`;
+  }
+}
+
+function publishTargets() {
+  const own = writeRelays(state.relayList);
+  return [...new Set([state.info.relay, ...(own.length ? own : FALLBACK_PUBLISH)])];
+}
+
+async function signAndPublish(kind, tags, previewEl, resultsEl, btn) {
+  btn.disabled = true;
+  const unsigned = { kind, created_at: Math.floor(Date.now() / 1000), tags, content: '', pubkey: state.pk };
+  previewEl.hidden = false; previewEl.open = true; previewEl.querySelector('pre').textContent = JSON.stringify(unsigned, null, 2);
+  resultsEl.innerHTML = '';
+  let signed;
+  try { signed = await window.nostr.signEvent(unsigned); } catch (e) { resultsEl.innerHTML = `<li class="err">Signing cancelled: ${e.message || e}</li>`; btn.disabled = false; return; }
+  const targets = publishTargets();
+  for (const url of targets) { const li = document.createElement('li'); li.dataset.url = url; li.textContent = `${short(url)}: sending…`; resultsEl.appendChild(li); }
+  const pubs = pool.publish(targets, signed);
+  await Promise.all(pubs.map((p, i) => withTimeout(p, 8000, short(targets[i])).then(
+    () => { const li = resultsEl.children[i]; li.className = 'ok'; li.textContent = `${short(targets[i])}: accepted`; },
+    err => { const li = resultsEl.children[i]; li.className = 'err'; li.textContent = `${short(targets[i])}: ${String(err.message || err).replace(/^.*?: /, '')}`; })));
+  await fetchLists(); renderCurrent();
+}
+
+async function connect() {
+  if (!window.nostr) { $('no-signer').hidden = false; $('status').textContent = ''; return; }
+  $('connect').disabled = true; $('status').textContent = 'Waiting for your extension…';
+  try { state.pk = await withTimeout(window.nostr.getPublicKey(), 60000, 'extension'); } catch (e) { $('status').textContent = `Could not connect: ${e.message || e}`; $('connect').disabled = false; return; }
+  $('status').innerHTML = `Signed in as <code>${npubEncode(state.pk).slice(0, 16)}…</code>`;
+  if (!state.info.allowed.includes(state.pk)) { $('not-owner').hidden = false; return; }
+  $('owner').hidden = false;
+  await fetchLists(); renderCurrent();
+}
+
+$('connect').addEventListener('click', connect);
+$('add-relay').addEventListener('click', () => signAndPublish(RELAY_LIST_KIND, mergeRelayList(state.relayList, state.info.relay), $('relay-preview'), $('relay-results'), $('add-relay')));
+$('set-media').addEventListener('click', () => signAndPublish(SERVER_LIST_KIND, mergeServerList(state.serverList, state.info.media[0]), $('media-preview'), $('media-results'), $('set-media')));
+loadInfo().catch(e => { $('status').textContent = `Could not load relay info: ${e.message}`; });

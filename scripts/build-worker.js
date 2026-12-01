@@ -21,9 +21,20 @@ const rawPlugin = {
     b.onLoad({ filter: /.*/, namespace: 'raw' }, async a => ({ contents: `export default ${JSON.stringify(await fs.readFile(a.path, 'utf8'))};`, loader: 'js' }));
   }
 };
+// The relay worker embeds its setup page app (browser JS) as a string: bundle it first, then expose it as a virtual module.
+const setupAppPlugin = {
+  name: 'setup-app',
+  setup(b) {
+    b.onResolve({ filter: /^nostroid-setup-app$/ }, () => ({ path: 'nostroid-setup-app', namespace: 'setup-app' }));
+    b.onLoad({ filter: /.*/, namespace: 'setup-app' }, async () => {
+      const r = await build({ entryPoints: [path.join(root, 'relay/setup/app.js')], bundle: true, format: 'iife', platform: 'browser', target: 'es2022', minify: true, write: false, legalComments: 'none' });
+      return { contents: `export default ${JSON.stringify(r.outputFiles[0].text)};`, loader: 'js' };
+    });
+  }
+};
 await build({
   entryPoints: [path.join(root, entries[which])], bundle: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true,
-  outfile, external: ['cloudflare:workers'], loader: { '.css': 'text' }, plugins: [rawPlugin, themePlugin(theme, { embedAssets: true })], legalComments: 'none'
+  outfile, external: ['cloudflare:workers'], loader: { '.css': 'text' }, plugins: [rawPlugin, setupAppPlugin, themePlugin(theme, { embedAssets: true })], legalComments: 'none'
 });
 const size = (await fs.stat(outfile)).size;
 console.log(`${which} worker -> ${outfile} (${(size / 1024).toFixed(0)} KB${which === 'site' ? `, theme ${opts.theme ? path.basename(opts.theme) : 'default'}${opts.css.length ? ` + ${opts.css.length} site css` : ''}` : ''})`);

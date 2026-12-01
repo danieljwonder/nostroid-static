@@ -68,7 +68,11 @@ Bindings: Durable Object `RELAY` → class `Relay` (SQLite), `ALLOWED_PUBKEYS` (
 
 ### Media (Blossom)
 
-Bind an R2 bucket as `BLOBS` and the same Worker is also a [Blossom](https://github.com/hzrd149/blossom) media server (BUD-01, 02, 06, 11, 12, 13): any Nostr app can upload images, audio and video to it, and the file is served at `https://<your host>/<sha256>.<ext>`. Only `ALLOWED_PUBKEYS` can upload or delete; anyone can read. Optional: `BLOSSOM_MAX_BYTES` (default 25 MB) and `BLOSSOM_HOSTS`, a JSON map `{ "<hostname>": ["<hex pubkey>"] }` so that, with several custom domains on one Worker, each hostname only accepts its own author's uploads. Attach the hostname you want in your posts as a custom domain, then publish a kind 10063 server list (BUD-03) so your apps pick it up. `GET /list` and mirroring (`POST /<sha256>`, `PUT /mirror`) are not implemented.
+Bind an R2 bucket as `BLOBS` and the same Worker is also a [Blossom](https://github.com/hzrd149/blossom) media server (BUD-01, 02, 06, 11, 12, 13): any Nostr app can upload images, audio and video to it, and the file is served at `https://<your host>/<sha256>.<ext>`. Only `ALLOWED_PUBKEYS` can upload or delete; anyone can read. Optional: `BLOSSOM_MAX_BYTES` (default 25 MB) and `BLOSSOM_HOSTS`, a JSON map `{ "<hostname>": ["<hex pubkey>"] }` so that, with several custom domains on one Worker, each hostname only accepts its own author's uploads. Attach the hostname you want in your posts as a custom domain.
+
+### Finish setup from the relay's homepage
+
+Open your relay's address in a browser with a Nostr signer extension (Alby, nos2x). The page reads your current relay list (kind 10002) and media server list (kind 10063), shows the merged events, lets the extension sign them, and publishes to your write relays with a per-relay result. Keys never reach the Worker. Only pubkeys in `ALLOWED_PUBKEYS` get the buttons; everyone else sees the relay info. The same page serves NIP-11 (`Accept: application/nostr+json`), plain text for `curl`, and `/.well-known/nostroid.json` (relay URL, media hostnames, owner pubkeys). `GET /list` and mirroring (`POST /<sha256>`, `PUT /mirror`) are not implemented.
 
 ## Configuration
 

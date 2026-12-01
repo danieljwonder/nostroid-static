@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{NAME}}</title>
+<style>
+:root { color-scheme: light dark; --fg: #1a1620; --muted: #6b6478; --accent: #B845F5; --bg: #fff; --card: #f6f3fa; --border: #e2dcea; --ok: #1f8a4c; --err: #b0303a; }
+@media (prefers-color-scheme: dark) { :root { --fg: #ece8f1; --muted: #a39cb0; --bg: #0D0A14; --card: #17121f; --border: #2b2436; --ok: #58c98a; --err: #f08a92; } }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+main { max-width: 42rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.05rem; margin: 2rem 0 .5rem; }
+p { margin: .4rem 0; }
+.muted { color: var(--muted); }
+code { font: .92em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); padding: .1em .35em; border-radius: 4px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.1rem; margin: .75rem 0; }
+button { font: inherit; padding: .5rem .9rem; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+button.secondary { background: transparent; color: var(--fg); border-color: var(--border); }
+button:disabled { opacity: .55; cursor: default; }
+.row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+details { margin-top: .6rem; }
+summary { cursor: pointer; color: var(--muted); }
+pre { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: .75rem; overflow: auto; font-size: .82rem; }
+ul.results { list-style: none; padding: 0; margin: .5rem 0 0; }
+.ok { color: var(--ok); } .err { color: var(--err); }
+[hidden] { display: none !important; }
+footer { margin-top: 3rem; font-size: .85rem; }
+a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>{{NAME}}</h1>
+  <p class="muted">{{DESCRIPTION}}</p>
+  <p>Relay address: <code id="wss">{{WSS}}</code></p>
+
+  <section id="setup">
+    <h2>Finish setup</h2>
+    <p class="muted">Tell your Nostr apps to use this relay and media server. Nothing here holds your key; your signer extension signs two small events and this page sends them to your relays.</p>
+    <div class="card" id="connect-card">
+      <div class="row">
+        <button id="connect">Connect signer</button>
+        <span id="status" class="muted">Needs a Nostr browser extension (NIP-07), for example Alby or nos2x.</span>
+      </div>
+      <p id="no-signer" class="muted" hidden>No signer found. Install <a href="https://getalby.com" rel="noopener">Alby</a> or <a href="https://github.com/fiatjaf/nos2x" rel="noopener">nos2x</a>, then reload. On a phone, use any app that edits relay lists, or <code>nak</code>:<br><code id="nak"></code></p>
+    </div>
+
+    <div id="owner" hidden>
+      <div class="card">
+        <p><strong>Relay list</strong> <span class="muted">(kind 10002)</span></p>
+        <p id="relay-current" class="muted">Checking…</p>
+        <div class="row"><button id="add-relay" disabled>Add this relay to my relay list</button></div>
+        <details id="relay-preview" hidden><summary>Event to sign</summary><pre></pre></details>
+        <ul class="results" id="relay-results"></ul>
+      </div>
+      <div class="card" id="media-card" hidden>
+        <p><strong>Media server</strong> <span class="muted">(kind 10063, Blossom)</span></p>
+        <p id="media-current" class="muted">Checking…</p>
+        <div class="row"><button id="set-media" disabled>Set as my media server</button></div>
+        <details id="media-preview" hidden><summary>Event to sign</summary><pre></pre></details>
+        <ul class="results" id="media-results"></ul>
+      </div>
+    </div>
+    <p id="not-owner" class="card" hidden>This relay is owner-only. Your key can read from it, but not write to it.</p>
+  </section>
+
+  <footer class="muted">Powered by <a href="https://nostroid.com" rel="noopener">Nostroid</a>. Relay info for clients: <code>Accept: application/nostr+json</code>.</footer>
+</main>
+<script src="/_setup.js" defer></script>
+</body>
+</html>
